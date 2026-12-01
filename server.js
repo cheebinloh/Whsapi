@@ -1,4 +1,4 @@
-﻿import makeWASocket, { useMultiFileAuthState, DisconnectReason, jidNormalizedUser, downloadMediaMessage, proto, decryptPollVote, normalizeMessageContent } from '@whiskeysockets/baileys'
+﻿import makeWASocket, { useMultiFileAuthState, DisconnectReason, jidNormalizedUser, downloadMediaMessage, proto, decryptPollVote, normalizeMessageContent, fetchLatestWaWebVersion } from '@whiskeysockets/baileys'
 import express from 'express'
 import pino from 'pino'
 import QRCode from 'qrcode'
@@ -307,9 +307,17 @@ async function waMessageToRecord(m, s = sock) {
   }
 }
 
+// WhatsApp refuses an outdated web version with close code 405 (endless "reconnecting", no QR);
+// ask for the current one on every connect, keep the last good one if that lookup fails
+let waVersion
+async function currentWaVersion() {
+  try { const v = await fetchLatestWaWebVersion({}); if (v?.version) waVersion = v.version } catch { /* offline: keep the last one */ }
+  return waVersion   // undefined = Baileys' built-in version
+}
+
 async function startWhatsApp() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR)
-  sock = makeWASocket({ auth: state, logger: pino({ level: 'warn' }), syncFullHistory: true })
+  sock = makeWASocket({ version: await currentWaVersion(), auth: state, logger: pino({ level: 'warn' }), syncFullHistory: true })
 
   sock.ev.on('creds.update', saveCreds)
 
@@ -468,7 +476,7 @@ const extraAuthDir = id => path.join(BASE_DIR, 'auth-' + id)
 
 async function startExtra(acc) {
   const { state, saveCreds } = await useMultiFileAuthState(extraAuthDir(acc.id))
-  const s = makeWASocket({ auth: state, logger: pino({ level: 'warn' }), syncFullHistory: false, shouldSyncHistoryMessage: () => false })
+  const s = makeWASocket({ version: await currentWaVersion(), auth: state, logger: pino({ level: 'warn' }), syncFullHistory: false, shouldSyncHistoryMessage: () => false })
   acc.sock = s
   s.ev.on('creds.update', saveCreds)
   s.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
