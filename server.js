@@ -310,6 +310,7 @@ async function waMessageToRecord(m, s = sock) {
 // WhatsApp refuses an outdated web version with close code 405 (endless "reconnecting", no QR);
 // ask for the current one on every connect, keep the last good one if that lookup fails
 let waVersion
+let lastClose = null   // { code, message, at } of the last dropped connection - shown on the Link device card
 async function currentWaVersion() {
   try { const v = await fetchLatestWaWebVersion({}); if (v?.version) waVersion = v.version } catch { /* offline: keep the last one */ }
   return waVersion   // undefined = Baileys' built-in version
@@ -336,6 +337,7 @@ async function startWhatsApp() {
     }
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode
+      lastClose = { code: code ?? null, message: String(lastDisconnect?.error?.message || ''), at: Date.now() }
       if (code === DisconnectReason.loggedOut) {
         // session invalidated -> wipe auth so a fresh QR appears
         connectionState = 'logged_out'
@@ -591,6 +593,8 @@ app.get('/qr', async (req, res) => {
 app.get('/qr.json', async (req, res) => {
   res.json({
     state: connectionState,
+    lastClose: connectionState === 'connected' ? null : lastClose,
+    waVersion: waVersion ? waVersion.join('.') : 'built-in',
     user: sock?.user ? { number: jidToNumber(jidNormalizedUser(sock.user.id)), name: sock.user.name } : null,
     qr: lastQR ? await QRCode.toDataURL(lastQR, { width: 300 }) : null
   })

@@ -972,7 +972,8 @@ async function pollQR() {
       <p>On your phone: WhatsApp → Settings → Linked devices → Link a device.</p>
       <img src="${q.qr}" width="264" height="264" alt="QR code for linking">`
   } else {
-    card.innerHTML = `<h3>Waiting for QR…</h3><p>Current state: ${esc(q.state.replaceAll('_', ' '))}. This refreshes automatically.</p>`
+    card.innerHTML = `<h3>Waiting for QR…</h3><p>Current state: ${esc(q.state.replaceAll('_', ' '))}. This refreshes automatically.</p>` +
+      (q.lastClose ? `<p style="font-size:12px;opacity:.7">Last error: ${esc(String(q.lastClose.code ?? '-'))} ${esc(q.lastClose.message)} · WA ${esc(q.waVersion || '')}</p>` : '')
   }
 }
 
